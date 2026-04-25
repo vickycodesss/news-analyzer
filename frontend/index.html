@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>News Credibility Analyzer — Multi-Agent AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800;900&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #07090f; --surface: #0d1117; --surface2: #131922;
+    --border: #1e2736; --border2: #2a3548;
+    --text: #e8edf5; --text2: #b0bcd4; --text3: #7a8ba8; --text4: #3d4d63;
+    --gold: #f0c060; --gold-dim: #8a6a20;
+    --green: #4ade80; --green-bg: #0a1f12; --green-b: #166534;
+    --orange: #fb923c; --orange-bg: #1a0d04; --orange-b: #9a3412;
+    --blue: #60a5fa; --blue-bg: #050f1f; --blue-b: #1d4ed8;
+    --purple: #d87bfa; --purple-bg: #120020; --purple-b: #7e22ce;
+    --red: #f87171;
+    --mono: 'Space Mono', monospace;
+    --display: 'Syne', sans-serif;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--mono); min-height: 100vh; padding: 40px 24px 80px; }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,0.012) 2px, rgba(255,255,255,0.012) 4px);
+  }
+  .container { max-width: 960px; margin: 0 auto; }
+
+  /* Header */
+  .eyebrow { font-size: 10px; letter-spacing: 0.3em; color: var(--gold); margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+  .eyebrow::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gold-dim), transparent); }
+  h1 { font-family: var(--display); font-size: clamp(26px, 5vw, 44px); font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; }
+  h1 span { color: var(--gold); }
+  .sub { margin-top: 10px; font-size: 13px; color: var(--text2); line-height: 1.75; max-width: 560px; }
+
+  /* Architecture badge */
+  .arch-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0 28px; }
+  .arch-badge { font-size: 11px; padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border2); color: var(--text3); background: var(--surface); }
+  .arch-badge.active { border-color: var(--gold-dim); color: var(--gold); }
+
+  /* Status pills */
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+  .pill { display: flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 24px; border: 1px solid var(--border); background: var(--surface); font-size: 11px; color: var(--text4); transition: all 0.35s ease; }
+  .pill.g { background: var(--green-bg); border-color: var(--green-b); color: var(--green); }
+  .pill.o { background: var(--orange-bg); border-color: var(--orange-b); color: var(--orange); }
+  .pill.b { background: var(--blue-bg); border-color: var(--blue-b); color: var(--blue); }
+  .pill.p { background: var(--purple-bg); border-color: var(--purple-b); color: var(--purple); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border2); transition: background 0.3s; }
+  .pill.g .dot { background: var(--green); }
+  .pill.o .dot { background: var(--orange); }
+  .pill.b .dot { background: var(--blue); }
+  .pill.p .dot { background: var(--purple); }
+  .blink { animation: blink 0.7s ease infinite; }
+
+  /* Input */
+  .label { font-size: 10px; letter-spacing: 0.2em; color: var(--text3); margin-bottom: 8px; }
+  textarea { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; color: var(--text); font-family: var(--mono); font-size: 13px; line-height: 1.75; resize: vertical; min-height: 180px; transition: border-color 0.2s; }
+  textarea:focus { outline: none; border-color: var(--gold); }
+  textarea::placeholder { color: var(--text4); }
+  .btn-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  .btn-p { background: var(--gold); color: #07090f; border: none; border-radius: 8px; padding: 13px 32px; font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; cursor: pointer; transition: all 0.2s; }
+  .btn-p:hover { opacity: 0.88; transform: scale(0.98); }
+  .btn-p:disabled { background: var(--surface2); color: var(--text4); cursor: not-allowed; transform: none; }
+  .btn-s { background: transparent; color: var(--text3); border: 1px solid var(--border2); border-radius: 8px; padding: 13px 22px; font-family: var(--mono); font-size: 12px; cursor: pointer; transition: all 0.2s; }
+  .btn-s:hover { border-color: var(--text3); color: var(--text2); }
+  .wc { margin-left: auto; font-size: 11px; color: var(--text4); }
+
+  /* Error box */
+  .error-box { background: #1f0404; border: 1px solid #991b1b; border-radius: 8px; padding: 14px 16px; font-size: 12px; color: #fca5a5; margin-top: 14px; display: none; }
+
+  /* Results */
+  .results { animation: fadeUp 0.5s ease both; }
+  .agents-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px; }
+
+  /* Agent card */
+  .card { border-radius: 12px; padding: 20px; border: 1px solid var(--border); background: var(--surface); transition: all 0.4s ease; position: relative; overflow: hidden; opacity: 0.3; }
+  .card.on { opacity: 1; }
+  .card.run::before { content: ''; position: absolute; top: 0; left: -100%; height: 2px; width: 100%; animation: scanline 1.4s linear infinite; }
+  .card.cg { background: var(--green-bg); border-color: var(--green-b); }
+  .card.co { background: var(--orange-bg); border-color: var(--orange-b); }
+  .card.cb { background: var(--blue-bg); border-color: var(--blue-b); }
+  .card.cp { background: var(--purple-bg); border-color: var(--purple-b); }
+  .card.cg.run::before { background: linear-gradient(90deg, transparent, var(--green), transparent); }
+  .card.co.run::before { background: linear-gradient(90deg, transparent, var(--orange), transparent); }
+  .card.cb.run::before { background: linear-gradient(90deg, transparent, var(--blue), transparent); }
+  .card.cp.run::before { background: linear-gradient(90deg, transparent, var(--purple), transparent); }
+
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+  .card-role { font-size: 10px; letter-spacing: 0.18em; margin-bottom: 5px; }
+  .card-name { font-family: var(--display); font-size: 16px; font-weight: 800; color: var(--text); }
+  .cg .card-role { color: var(--green); }
+  .co .card-role { color: var(--orange); }
+  .cb .card-role { color: var(--blue); }
+  .cp .card-role { color: var(--purple); }
+
+  .bars { display: flex; gap: 3px; align-items: flex-end; height: 20px; }
+  .bar { width: 4px; border-radius: 2px; animation: barPulse 0.7s ease-in-out infinite alternate; }
+  .bar:nth-child(2) { animation-delay: 0.15s; } .bar:nth-child(3) { animation-delay: 0.3s; }
+
+  .result-body { display: flex; flex-direction: column; gap: 7px; }
+  .rline { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rkey { font-size: 11px; font-weight: 700; min-width: 130px; flex-shrink: 0; }
+  .rval { font-size: 11px; color: var(--text2); flex: 1; line-height: 1.65; }
+  .rplain { font-size: 11px; color: var(--text3); padding-left: 134px; line-height: 1.6; }
+  .cg .rkey { color: var(--green); }
+  .co .rkey { color: var(--orange); }
+  .cb .rkey { color: var(--blue); }
+  .cp .rkey { color: var(--purple); }
+
+  .thinking { font-size: 12px; }
+
+  /* Verdict */
+  .verdict { border-radius: 14px; padding: 28px; margin-top: 14px; animation: fadeUp 0.6s ease both; border: 1px solid; }
+  .v-eye { font-size: 10px; letter-spacing: 0.25em; color: var(--text3); margin-bottom: 16px; }
+  .v-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 22px; }
+  .v-word { font-family: var(--display); font-size: clamp(26px, 5vw, 40px); font-weight: 900; letter-spacing: 0.04em; line-height: 1; }
+  .v-rec { font-size: 12px; color: var(--text2); margin-top: 6px; letter-spacing: 0.05em; }
+  .v-div { height: 1px; background: var(--border); margin-bottom: 18px; }
+  .v-sum { font-size: 13px; color: var(--text2); line-height: 1.75; margin-bottom: 16px; }
+  .v-warn { border-radius: 8px; padding: 14px 16px; font-size: 12px; line-height: 1.65; }
+  .wlabel { font-weight: 700; margin-right: 6px; }
+  .vc { background: #030d06; border-color: #166534; }
+  .vc .v-word { color: var(--green); }
+  .vc .v-warn { background: #0a1f12; border: 1px solid var(--green-b); color: #86efac; }
+  .vc .wlabel { color: var(--green); }
+  .vq { background: #120800; border-color: var(--orange-b); }
+  .vq .v-word { color: var(--orange); }
+  .vq .v-warn { background: var(--orange-bg); border: 1px solid var(--orange-b); color: #fdba74; }
+  .vq .wlabel { color: var(--orange); }
+  .vu, .vm { background: #150203; border-color: #991b1b; }
+  .vu .v-word, .vm .v-word { color: var(--red); }
+  .vu .v-warn, .vm .v-warn { background: #1f0404; border: 1px solid #991b1b; color: #fca5a5; }
+  .vu .wlabel, .vm .wlabel { color: var(--red); }
+
+  /* Footer */
+  .footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 10px; color: var(--text4); letter-spacing: 0.1em; }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.1} }
+  @keyframes scanline { 0%{left:-100%} 100%{left:100%} }
+  @keyframes barPulse { from{height:6px;opacity:0.4} to{height:18px;opacity:1} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div style="margin-bottom:36px;">
+    <div class="eyebrow">MULTI-AGENT AI SYSTEM · PYTHON FASTAPI BACKEND</div>
+    <h1>News Credibility<br><span>Analyzer</span></h1>
+    <p class="sub">Four specialized Gemini agents analyze any article through a Python backend pipeline — checking facts, bias, missing context, then a judge delivers the final verdict.</p>
+    <div class="arch-row">
+      <div class="arch-badge active">Python FastAPI</div>
+      <div class="arch-badge active">Google Gemini</div>
+      <div class="arch-badge active">Async Parallel Agents</div>
+      <div class="arch-badge">HTML + Vanilla JS</div>
+      <div class="arch-badge">REST API</div>
+    </div>
+  </div>
+
+  <!-- Status pills -->
+  <div class="pills">
+    <div class="pill" id="pill-fact"><div class="dot"></div>Fact Checker</div>
+    <div class="pill" id="pill-bias"><div class="dot"></div>Bias Detector</div>
+    <div class="pill" id="pill-context"><div class="dot"></div>Context Agent</div>
+    <div class="pill" id="pill-judge"><div class="dot"></div>Judge Agent</div>
+  </div>
+
+  <!-- Input -->
+  <div style="margin-bottom:28px;">
+    <div class="label">ARTICLE INPUT</div>
+    <textarea id="art" placeholder="Paste any news article here..."></textarea>
+    <div class="btn-row">
+      <button class="btn-p" id="runBtn" onclick="run()">RUN ANALYSIS</button>
+      <button class="btn-s" onclick="loadSample()">Load sample article</button>
+      <button class="btn-s" id="resetBtn" style="display:none;" onclick="reset()">↺ Reset</button>
+      <span class="wc" id="wc"></span>
+    </div>
+    <div class="error-box" id="errBox"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results" style="display:none;" class="results">
+    <div class="label" style="margin-bottom:14px;">AGENT REPORTS</div>
+    <div class="agents-grid">
+      <div class="card cg" id="card-fact">
+        <div class="card-head">
+          <div><div class="card-role">AGENT 01</div><div class="card-name">Fact Checker</div></div>
+          <div id="ind-fact"></div>
+        </div>
+        <div id="body-fact"><span class="thinking" style="color:var(--green);">Waiting...</span></div>
+      </div>
+      <div class="card co" id="card-bias">
+        <div class="card-head">
+          <div><div class="card-role">AGENT 02</div><div class="card-name">Bias Detector</div></div>
+          <div id="ind-bias"></div>
+        </div>
+        <div id="body-bias"><span class="thinking" style="color:var(--orange);">Waiting...</span></div>
+      </div>
+      <div class="card cb" id="card-context">
+        <div class="card-head">
+          <div><div class="card-role">AGENT 03</div><div class="card-name">Context Agent</div></div>
+          <div id="ind-context"></div>
+        </div>
+        <div id="body-context"><span class="thinking" style="color:var(--blue);">Waiting...</span></div>
+      </div>
+    </div>
+    <div class="card cp" id="card-judge" style="margin-bottom:14px;">
+      <div class="card-head">
+        <div><div class="card-role">AGENT 04</div><div class="card-name">Judge Agent</div></div>
+        <div id="ind-judge"></div>
+      </div>
+      <div id="body-judge"><span class="thinking" style="color:var(--purple);">Waiting for other agents...</span></div>
+    </div>
+    <div id="verdictBox"></div>
+  </div>
+
+  <div class="footer">
+    <span>PYTHON FASTAPI BACKEND · GOOGLE GEMINI 2.5 FLASH</span>
+    <span>4 PARALLEL AI AGENTS · REST API ARCHITECTURE</span>
+  </div>
+</div>
+
+<script>
+const BACKEND = 'http://localhost:8000';
+const SAMPLE = `New Study Claims Coffee Cures Depression in 90% of Patients
+
+A groundbreaking study published yesterday by the International Coffee Research Institute found that drinking three cups of coffee daily eliminated depression symptoms in 90% of participants over just two weeks. The study, funded by the Global Coffee Association, followed 50 volunteers for 14 days.
+
+Lead researcher Dr. James Miller stated that coffee should now be considered a primary treatment for depression, outperforming all existing medications. The institute is calling on governments to include coffee prescriptions in national healthcare plans immediately.
+
+Mental health advocates are celebrating the findings as a revolutionary breakthrough. Critics of pharmaceutical companies say this proves that cheap, natural solutions are being suppressed by big pharma. The study has not yet been peer-reviewed but researchers insist the results are definitive and irrefutable.`;
+
+const COLORS = {
+  fact:    { accent:'#4ade80', pc:'g' },
+  bias:    { accent:'#fb923c', pc:'o' },
+  context: { accent:'#60a5fa', pc:'b' },
+  judge:   { accent:'#d87bfa', pc:'p' },
+};
+
+document.getElementById('art').addEventListener('input', function(){
+  const w = this.value.trim().split(/\s+/).filter(Boolean).length;
+  document.getElementById('wc').textContent = this.value.trim() ? w+' words' : '';
+});
+
+function loadSample(){ document.getElementById('art').value = SAMPLE; document.getElementById('wc').textContent = SAMPLE.trim().split(/\s+/).filter(Boolean).length+' words'; }
+
+function setStatus(id, state){
+  const pill = document.getElementById('pill-'+id);
+  const card = document.getElementById('card-'+id);
+  const ind  = document.getElementById('ind-'+id);
+  const c    = COLORS[id];
+  pill.className = 'pill';
+  card.classList.remove('on','run');
+  if(state==='run'){
+    pill.classList.add(c.pc);
+    card.classList.add('on','run');
+    const dot = pill.querySelector('.dot');
+    if(dot) dot.classList.add('blink');
+    ind.innerHTML=`<div class="bars"><div class="bar" style="background:${c.accent}"></div><div class="bar" style="background:${c.accent}"></div><div class="bar" style="background:${c.accent}"></div></div>`;
+    document.getElementById('body-'+id).innerHTML=`<span class="thinking" style="color:${c.accent};">Analyzing article...</span>`;
+  } else if(state==='done'){
+    pill.classList.add(c.pc);
+    card.classList.add('on');
+    ind.innerHTML=`<div style="width:10px;height:10px;border-radius:50%;background:${c.accent};"></div>`;
+  } else {
+    ind.innerHTML='';
+  }
+}
+
+function makeRing(score, color, size=68){
+  const r=size*0.4, cx=size/2, cy=size/2;
+  const circ=2*Math.PI*r, off=circ-(score/100)*circ;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="transform:rotate(-90deg);">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1a2030" stroke-width="5"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="5"
+      stroke-dasharray="${circ}" stroke-dashoffset="${off}" stroke-linecap="round" style="transition:stroke-dashoffset 1s ease;"/>
+    <text x="${cx}" y="${cy+5}" text-anchor="middle" fill="${color}" font-size="13" font-weight="700"
+      font-family="'Space Mono',monospace" style="transform:rotate(90deg);transform-origin:${cx}px ${cy}px;">${score}</text>
+  </svg>`;
+}
+
+function renderResult(id, text, score){
+  const c = COLORS[id];
+  if(score!=null) document.getElementById('ind-'+id).innerHTML = makeRing(score, c.accent);
+  const lines = text.split('\n').filter(l=>l.trim());
+  let html = '<div class="result-body">';
+  lines.forEach(line=>{
+    const ci = line.indexOf(':');
+    if(ci>0){
+      const key=line.substring(0,ci).trim();
+      const val=line.substring(ci+1).trim();
+      if(key===key.toUpperCase()&&key.length<30){
+        html+=`<div class="rline"><span class="rkey">${key}:</span><span class="rval">${val}</span></div>`;
+        return;
+      }
+    }
+    html+=`<div class="rplain">${line}</div>`;
+  });
+  html+='</div>';
+  document.getElementById('body-'+id).innerHTML=html;
+}
+
+function renderVerdict(data){
+  const v = data.verdict.toLowerCase();
+  const cls = {credible:'vc',questionable:'vq',unreliable:'vu',misleading:'vm'}[v]||'vq';
+  const sc = data.credibility_score;
+  const scColor = sc>=70?'#4ade80':sc>=40?'#fb923c':'#f87171';
+  const jr = data.judge_agent.result;
+  const get=(pat)=>{ const m=jr.match(pat); return m?m[1].trim():''; };
+  const summary=get(/SUMMARY:\s*(.+)/i);
+  const warning=get(/READER WARNING:\s*(.+)/i);
+  const rec=get(/RECOMMENDATION:\s*(.+)/i);
+  document.getElementById('verdictBox').innerHTML=`
+    <div class="verdict ${cls}">
+      <div class="v-eye">FINAL INTELLIGENCE VERDICT</div>
+      <div class="v-top">
+        <div>
+          <div class="v-word">${data.verdict}</div>
+          <div class="v-rec">${rec}</div>
+        </div>
+        <div style="text-align:center;">
+          ${makeRing(sc,scColor,80)}
+          <div style="font-size:10px;color:var(--text3);margin-top:4px;letter-spacing:0.1em;">CREDIBILITY</div>
+        </div>
+      </div>
+      ${summary?`<div class="v-div"></div><div class="v-sum">${summary}</div>`:''}
+      ${warning?`<div class="v-warn"><span class="wlabel">⚠ WARNING:</span>${warning}</div>`:''}
+    </div>`;
+  document.getElementById('verdictBox').style.display='block';
+}
+
+async function run(){
+  const article = document.getElementById('art').value.trim();
+  if(!article){ alert('Please paste a news article first.'); return; }
+
+  document.getElementById('errBox').style.display='none';
+  document.getElementById('results').style.display='block';
+  document.getElementById('verdictBox').style.display='none';
+  document.getElementById('verdictBox').innerHTML='';
+  document.getElementById('runBtn').disabled=true;
+  document.getElementById('runBtn').textContent='ANALYZING...';
+  document.getElementById('resetBtn').style.display='inline-block';
+
+  // Show all 3 agents running (parallel on backend)
+  ['fact','bias','context'].forEach(id=>setStatus(id,'run'));
+  setStatus('judge','idle');
+  document.getElementById('body-judge').innerHTML=`<span class="thinking" style="color:var(--purple);">Waiting for other agents...</span>`;
+
+  try {
+    // Single call to backend — backend handles all 4 agents
+    const res = await fetch(`${BACKEND}/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ article })
+    });
+
+    if(!res.ok){
+      const err = await res.json().catch(()=>({}));
+      throw new Error(err.detail || `Server error ${res.status}`);
+    }
+
+    const data = await res.json();
+
+    // Render agents 1-3
+    ['fact','bias','context'].forEach(id=>{
+      const key = id==='fact'?'fact_checker':id==='bias'?'bias_detector':'context_agent';
+      setStatus(id,'done');
+      renderResult(id, data[key].result, data[key].score);
+    });
+
+    // Then judge
+    setStatus('judge','run');
+    document.getElementById('body-judge').innerHTML=`<span class="thinking" style="color:var(--purple);">Synthesizing reports...</span>`;
+    await new Promise(r=>setTimeout(r,600));
+    setStatus('judge','done');
+    renderResult('judge', data.judge_agent.result, data.judge_agent.score);
+    renderVerdict(data);
+
+  } catch(err) {
+    document.getElementById('errBox').textContent = '❌ Error: ' + err.message + '\n\nMake sure the Python backend is running: cd backend && python main.py';
+    document.getElementById('errBox').style.display='block';
+    ['fact','bias','context','judge'].forEach(id=>setStatus(id,'idle'));
+    document.getElementById('results').style.display='none';
+  } finally {
+    document.getElementById('runBtn').disabled=false;
+    document.getElementById('runBtn').textContent='RUN ANALYSIS';
+  }
+}
+
+function reset(){
+  ['fact','bias','context','judge'].forEach(id=>{
+    setStatus(id,'idle');
+    document.getElementById('body-'+id).innerHTML=`<span class="thinking" style="color:${COLORS[id].accent};">Waiting...</span>`;
+  });
+  document.getElementById('body-judge').innerHTML=`<span class="thinking" style="color:var(--purple);">Waiting for other agents...</span>`;
+  document.getElementById('results').style.display='none';
+  document.getElementById('verdictBox').style.display='none';
+  document.getElementById('verdictBox').innerHTML='';
+  document.getElementById('resetBtn').style.display='none';
+  document.getElementById('errBox').style.display='none';
+  document.getElementById('runBtn').disabled=false;
+  document.getElementById('runBtn').textContent='RUN ANALYSIS';
+}
+</script>
+</body>
+</html>
